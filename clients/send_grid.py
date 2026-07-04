@@ -16,6 +16,10 @@ from sendgrid.helpers.mail import (
     Mail,
 )
 
+# First Party
+from utils.logger import get_logger
+
+logger = get_logger("clients.send_grid")
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 
 
@@ -72,8 +76,8 @@ class SendGridEmail:
         try:
             sg = SendGridAPIClient(self.api_key)
             response = sg.send(message)
-            print(f"SendGrid status: {response.status_code}")
-            print(response.headers)
+            logger.info(f"SendGrid status: {response.status_code}")
+            logger.debug(response.headers)
         except Exception as e:
-            print(f"SendGrid send failed: {e}")
+            logger.error(f"SendGrid send failed: {e}")
             raise

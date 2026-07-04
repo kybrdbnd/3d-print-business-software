@@ -5,6 +5,10 @@ from pathlib import Path
 
 # First Party
 from constants import DEFAULT_ORDER_STATUS
+from db.inventory import reduce_inventory_for_items
+from utils.logger import get_logger
+
+logger = get_logger("db.orders")
 
 DB_PATH = Path(__file__).resolve().parent / "inventory.db"
 
@@ -156,6 +160,17 @@ def add_order(
                     (order_id, item_name, quantity, price_per_unit),
                 )
         conn.commit()
+        logger.info(
+            f"Order created: {invoice_number}",
+            extra={
+                "invoice_number": invoice_number,
+                "status": status,
+                "order_id": order_id,
+            },
+        )
+        # If the order is already in-progress on creation, reduce inventory
+        if status and status.lower() == "in progress":
+            reduce_inventory_for_items(items or [])
     return invoice_number
 
 
@@ -170,6 +185,11 @@ def update_order(
     items: list = None,
 ):
     with get_connection() as conn:
+        # determine previous status to avoid double-reducing inventory
+        cursor = conn.execute("SELECT status FROM orders WHERE id = ?", (order_id,))
+        row = cursor.fetchone()
+        previous_status = row[0] if row is not None else None
+
         conn.execute(
             "UPDATE orders SET invoice_number = ?, order_name = ?, total_cost = ?, email_id = ?, phone_number = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
             (
@@ -190,6 +210,33 @@ def update_order(
                     (order_id, item_name, quantity, price_per_unit),
                 )
         conn.commit()
+        logger.info(
+            f"Order updated: {invoice_number}",
+            extra={
+                "invoice_number": invoice_number,
+                "order_id": order_id,
+                "status": status,
+            },
+        )
+
+        # If order transitioned into 'In Progress', reduce inventory accordingly.
+        prev_in_progress = previous_status and previous_status.lower() == "in progress"
+        new_in_progress = status and status.lower() == "in progress"
+        if new_in_progress and not prev_in_progress:
+            logger.info(
+                "Order transitioned to In Progress, reducing inventory",
+                extra={"order_id": order_id, "invoice": invoice_number},
+            )
+            # Use provided items if present; otherwise read existing order_items
+            if items is None:
+                existing_items = get_order_items(order_id)
+                items_to_reduce = [
+                    (it["item_name"], it["quantity"], it["price_per_unit"])
+                    for it in existing_items
+                ]
+            else:
+                items_to_reduce = items
+            reduce_inventory_for_items(items_to_reduce)
 
 
 def get_order_items(order_id: int):
@@ -207,3 +254,4 @@ def delete_order(order_id: int):
     with get_connection() as conn:
         conn.execute("DELETE FROM orders WHERE id = ?", (order_id,))
         conn.commit()
+    logger.info(f"Order deleted: {order_id}", extra={"order_id": order_id})

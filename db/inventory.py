@@ -4,6 +4,9 @@ from pathlib import Path
 
 # First Party
 from constants import FILAMENTS
+from utils.logger import get_logger
+
+logger = get_logger("db.inventory")
 
 DB_PATH = Path(__file__).resolve().parent / "inventory.db"
 DEFAULT_MATERIAL = FILAMENTS[0] if FILAMENTS else "PLA"
@@ -83,6 +86,10 @@ def add_item(item_name: str, quantity: int, price: float, status: str, material:
             (item_name, quantity, price, status, material),
         )
         conn.commit()
+    logger.info(
+        f"Inventory item added: {item_name}",
+        extra={"item": item_name, "quantity": quantity},
+    )
 
 
 def update_item(
@@ -99,6 +106,10 @@ def update_item(
             (item_name, quantity, price, status, material, item_id),
         )
         conn.commit()
+    logger.info(
+        f"Inventory item updated: {item_name}",
+        extra={"item_id": item_id, "item": item_name, "quantity": quantity},
+    )
 
 
 def delete_item(item_id: int):
@@ -106,3 +117,65 @@ def delete_item(item_id: int):
     with get_connection() as conn:
         conn.execute("DELETE FROM inventory_items WHERE id = ?", (item_id,))
         conn.commit()
+    logger.info(f"Inventory item deleted", extra={"item_id": item_id})
+
+
+def reduce_item_quantity(item_name: str, amount: int) -> bool:
+    """Decrease inventory quantity for the given item by amount.
+
+    Returns True if the item existed and was updated, False otherwise.
+    Quantity will not go below zero.
+    """
+    if amount <= 0:
+        return False
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT id, quantity FROM inventory_items WHERE item_name = ? COLLATE NOCASE LIMIT 1",
+            (item_name,),
+        ).fetchone()
+        if row is None:
+            return False
+        item_id = row[0]
+        current_qty = int(row[1])
+        new_qty = max(0, current_qty - int(amount))
+        conn.execute(
+            "UPDATE inventory_items SET quantity = ? WHERE id = ?",
+            (new_qty, item_id),
+        )
+        conn.commit()
+    logger.info(
+        f"Inventory reduced for item: {item_name}",
+        extra={
+            "item": item_name,
+            "amount": amount,
+            "previous": current_qty,
+            "new": new_qty,
+        },
+    )
+    return True
+
+
+def reduce_inventory_for_items(items: list) -> None:
+    """Reduce quantities in inventory for a list of items.
+
+    Items should be iterable of (item_name, quantity, price) or dict-like.
+    Missing inventory items are skipped.
+    """
+    for entry in items:
+        try:
+            item_name = entry[0]
+            quantity = int(entry[1])
+        except Exception:
+            # Try dict-like access
+            item_name = entry.get("name") if hasattr(entry, "get") else None
+            quantity = (
+                int(entry.get("quantity", entry.get("qty", 0)))
+                if hasattr(entry, "get")
+                else 0
+            )
+        if item_name and quantity > 0:
+            reduce_item_quantity(item_name, quantity)
+            logger.debug(
+                "Processed inventory reduction entry",
+                extra={"item": item_name, "quantity": quantity},
+            )

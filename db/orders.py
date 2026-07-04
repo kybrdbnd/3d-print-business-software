@@ -1,7 +1,9 @@
+# Standard Library
 import sqlite3
 from datetime import datetime
 from pathlib import Path
 
+# First Party
 from constants import DEFAULT_ORDER_STATUS
 
 DB_PATH = Path(__file__).resolve().parent / "inventory.db"
@@ -50,10 +52,14 @@ def initialize_orders_db():
         conn.execute(CREATE_ORDER_ITEMS_TABLE_SQL)
 
         # Ensure old databases gain the new status and timestamp columns.
-        columns = [row[1] for row in conn.execute("PRAGMA table_info('orders')").fetchall()]
+        columns = [
+            row[1] for row in conn.execute("PRAGMA table_info('orders')").fetchall()
+        ]
         if "status" not in columns:
             default_status = DEFAULT_ORDER_STATUS.replace("'", "''")
-            conn.execute(f"ALTER TABLE orders ADD COLUMN status TEXT NOT NULL DEFAULT '{default_status}'")
+            conn.execute(
+                f"ALTER TABLE orders ADD COLUMN status TEXT NOT NULL DEFAULT '{default_status}'"
+            )
 
         now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
         if "created_at" not in columns:
@@ -166,7 +172,15 @@ def update_order(
     with get_connection() as conn:
         conn.execute(
             "UPDATE orders SET invoice_number = ?, order_name = ?, total_cost = ?, email_id = ?, phone_number = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-            (invoice_number, order_name, total_cost, email_id, phone_number, status, order_id),
+            (
+                invoice_number,
+                order_name,
+                total_cost,
+                email_id,
+                phone_number,
+                status,
+                order_id,
+            ),
         )
         if items is not None:
             conn.execute("DELETE FROM order_items WHERE order_id = ?", (order_id,))

@@ -1,6 +1,8 @@
+# Third Party
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QDoubleValidator, QIntValidator, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -8,17 +10,17 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMessageBox,
+    QStyle,
     QTableWidget,
     QTableWidgetItem,
     QToolButton,
     QVBoxLayout,
     QWidget,
-    QStyle,
-    QComboBox,
 )
 
+# First Party
 from constants import FILAMENTS, QUANTITY_THRESHOLD
-from inventory_db import add_item, get_all_items, item_exists, update_item, delete_item
+from db.inventory import add_item, delete_item, get_all_items, item_exists, update_item
 
 
 class NumericItem(QTableWidgetItem):
@@ -126,7 +128,9 @@ class InventoryWidget(QWidget):
 
         # add tooltips for material/quantity/price metadata
         try:
-            self.table.horizontalHeaderItem(2).setToolTip("Material selected from available filament types.")
+            self.table.horizontalHeaderItem(2).setToolTip(
+                "Material selected from available filament types."
+            )
             self.table.horizontalHeaderItem(3).setToolTip("Quantity in grams (g)")
             self.table.horizontalHeaderItem(4).setToolTip("Price is per gram")
         except Exception:
@@ -236,9 +240,7 @@ class InventoryWidget(QWidget):
             quantity_input,
         )
         form.addRow(
-            self._make_label_with_info(
-                "Price per gram:", "Price is entered per gram."
-            ),
+            self._make_label_with_info("Price per gram:", "Price is entered per gram."),
             price_input,
         )
         # Removed status input from form

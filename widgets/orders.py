@@ -4,8 +4,8 @@ from datetime import datetime
 from pathlib import Path
 
 # Third Party
+from jinja2 import Environment, FileSystemLoader
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont, QPageSize, QPainter, QPdfWriter
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from weasyprint import HTML
 
 # First Party
 from constants import DEFAULT_ORDER_STATUS, ORDER_STATUSES
@@ -36,6 +37,8 @@ from db.orders import (
     get_order_items,
     update_order,
 )
+
+env = Environment(loader=FileSystemLoader("templates"))
 
 
 class OrdersWidget(QWidget):
@@ -265,16 +268,12 @@ class OrdersWidget(QWidget):
             return
 
         order_items = get_order_items(selected_order["id"])
-        items = [
-            {
-                "item_name": item["item_name"],
-                "quantity": item["quantity"],
-                "price_per_unit": item["price_per_unit"],
-            }
-            for item in order_items
-        ]
         invoice_items = [
-            (item["item_name"], item["quantity"], item["price_per_unit"])
+            {
+                "name": item["item_name"],
+                "quantity": item["quantity"],
+                "unit_price": item["price_per_unit"],
+            }
             for item in order_items
         ]
         pdf_path = self._generate_invoice_pdf(
@@ -283,6 +282,7 @@ class OrdersWidget(QWidget):
             selected_order["total_cost"],
             selected_order["email_id"],
             selected_order["phone_number"],
+            selected_order["created_at"],
             selected_order["status"] if "status" in selected_order.keys() else "New",
             invoice_items,
         )
@@ -295,7 +295,8 @@ class OrdersWidget(QWidget):
             "status": (
                 selected_order["status"] if "status" in selected_order.keys() else "New"
             ),
-            "items": items,
+            "date": selected_order["created_at"],
+            "items": invoice_items,
         }
         try:
             self.send_grid.send_email(
@@ -346,7 +347,11 @@ class OrdersWidget(QWidget):
 
         order_items = get_order_items(selected_order["id"])
         items = [
-            (item["item_name"], item["quantity"], item["price_per_unit"])
+            {
+                "name": item["item_name"],
+                "quantity": item["quantity"],
+                "unit_price": item["price_per_unit"],
+            }
             for item in order_items
         ]
         pdf_path = self._generate_invoice_pdf(
@@ -355,6 +360,7 @@ class OrdersWidget(QWidget):
             selected_order["total_cost"],
             selected_order["email_id"],
             selected_order["phone_number"],
+            selected_order["created_at"],
             selected_order["status"] if "status" in selected_order.keys() else "New",
             items,
         )
@@ -597,7 +603,9 @@ class OrdersWidget(QWidget):
         if not result:
             return
 
-        order_name, total_cost, email_id, phone_number, status, items = result
+        order_name, total_cost, email_id, phone_number, created_at, status, items = (
+            result
+        )
         invoice_number = add_order(
             order_name, total_cost, email_id, phone_number, status, items
         )
@@ -607,6 +615,7 @@ class OrdersWidget(QWidget):
             total_cost,
             email_id,
             phone_number,
+            created_at,
             status,
             items,
         )
@@ -624,6 +633,7 @@ class OrdersWidget(QWidget):
         total_cost,
         email_id,
         phone_number,
+        created_at,
         status,
         items,
     ):
@@ -631,77 +641,19 @@ class OrdersWidget(QWidget):
         output_path = Path.cwd() / file_name
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
-        writer = QPdfWriter(str(output_path))
-        writer.setPageSize(QPageSize(QPageSize.A4))
-        writer.setResolution(300)
-
-        painter = QPainter(writer)
-        title_font = QFont("Helvetica", 28, QFont.Weight.Bold)
-        heading_font = QFont("Helvetica", 12, QFont.Weight.Bold)
-        normal_font = QFont("Helvetica", 10)
-
-        margin = 50
-        x_right = 450
-        line_height = 30
-        y = margin
-
-        painter.setFont(title_font)
-        painter.drawText(margin, y, "Invoice")
-        y += 50
-
-        painter.setFont(normal_font)
-        painter.drawText(margin, y, f"Invoice #: {invoice_number}")
-        painter.drawText(
-            x_right, y, f"Date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} "
+        template = env.get_template("invoice.html")
+        html = template.render(
+            invoice_number=invoice_number,
+            order_name=order_name,
+            total_cost=total_cost,
+            email_id=email_id,
+            phone_number=phone_number,
+            status=status,
+            date=created_at,
+            items=items,
         )
-        y += line_height
-        painter.drawText(margin, y, f"Order Name: {order_name}")
-        y += line_height
-        painter.drawText(margin, y, f"Email: {email_id}")
-        y += line_height
-        painter.drawText(margin, y, f"Phone: {phone_number}")
-        y += line_height
-        painter.drawText(margin, y, f"Status: {status}")
-        y += line_height * 1.5
 
-        painter.setFont(heading_font)
-        painter.drawText(margin, y, "Item")
-        painter.drawText(margin + 260, y, "Quantity")
-        painter.drawText(margin + 360, y, "Price / g")
-        painter.drawText(margin + 460, y, "Cost")
-        y += line_height
-
-        painter.setPen(Qt.GlobalColor.black)
-        painter.drawLine(margin, y - 10, x_right + 80, y - 10)
-        y += 10
-        painter.setFont(normal_font)
-
-        page_height = writer.pageLayout().fullRect().height()
-        bottom_margin = 70
-
-        for item_name, quantity, price_per_unit in items:
-            if y > page_height - bottom_margin:
-                writer.newPage()
-                painter.setFont(normal_font)
-                y = margin + 20
-
-            cost = quantity * price_per_unit
-            painter.drawText(margin, y, item_name)
-            painter.drawText(margin + 260, y, str(quantity))
-            painter.drawText(margin + 360, y, f"{price_per_unit:.2f}")
-            painter.drawText(margin + 460, y, f"{cost:.2f}")
-            y += line_height
-
-        y += line_height
-        if y > page_height - bottom_margin:
-            writer.newPage()
-            painter.setFont(heading_font)
-            y = margin + 20
-
-        painter.setFont(heading_font)
-        painter.drawText(margin, y, f"Total Cost: ₹ {total_cost:.2f}")
-
-        painter.end()
+        HTML(string=html).write_pdf(file_name)
         return str(output_path)
 
     def on_edit_order_clicked(self):

@@ -1,0 +1,179 @@
+<!doctype html>
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Invoice {{ invoice_number }}</title>
+    <style>
+      /* A4 page size for PDF renderers */
+      @page {
+        size: A4;
+        margin: 20mm;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: Arial, Helvetica, sans-serif;
+        color: #222;
+        -webkit-font-smoothing: antialiased;
+      }
+      .page {
+        width: 170mm;
+        margin: 0 auto;
+        padding: 12mm 10mm;
+        box-sizing: border-box;
+      }
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+      }
+      h1 {
+        margin: 0 0 6px 0;
+        font-size: 24px;
+      }
+      .company {
+        text-align: right;
+        font-size: 12px;
+      }
+      .meta-table {
+        font-size: 12px;
+        border-collapse: collapse;
+      }
+      .info {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 14px;
+      }
+      .client {
+        width: 60%;
+      }
+      .meta {
+        width: 38%;
+      }
+      .items {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 14px;
+        font-size: 12px;
+      }
+      .items th,
+      .items td {
+        border: 1px solid #ddd;
+        padding: 6px;
+        vertical-align: top;
+      }
+      .items th {
+        background: #f6f6f6;
+      }
+      .right {
+        text-align: right;
+      }
+      .total {
+        margin-top: 12px;
+        text-align: right;
+        font-size: 16px;
+        font-weight: bold;
+      }
+      .footer {
+        margin-top: 20mm;
+        text-align: center;
+        color: #666;
+        font-size: 12px;
+      }
+      p,
+      table,
+      th,
+      td {
+        line-height: 1.35;
+      }
+      /* print-friendly settings */
+      @media print {
+        .page {
+          box-shadow: none;
+          margin: 0;
+          padding: 0;
+        }
+        .footer {
+          position: absolute;
+          bottom: 20mm;
+          left: 0;
+          right: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="header">
+        <div>
+          <h1>Invoice</h1>
+          <div>Order: {{ order_name }}</div>
+        </div>
+        <div class="company">
+          <strong>Your Company Name</strong><br />
+          support@yourcompany.example<br />
+          +1 (000) 000-0000
+        </div>
+      </div>
+
+      <div class="info">
+        <div class="client">
+          <strong>Bill To</strong>
+          <div>{{ email_id }}</div>
+          <div>{{ phone_number }}</div>
+        </div>
+        <div class="meta">
+          <table class="meta-table">
+            <tr>
+              <td><strong>Invoice:</strong></td>
+              <td># {{ invoice_number }}</td>
+            </tr>
+            <tr>
+              <td><strong>Status:</strong></td>
+              <td>{{ status }}</td>
+            </tr>
+            <tr>
+              <td><strong>Date:</strong></td>
+              <td>{{ date }}</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+      <table class="items" role="presentation">
+        <thead>
+          <tr>
+            <th style="width: 60%">Name</th>
+            <th style="width: 10%" class="right">Qty</th>
+            <th style="width: 15%" class="right">Unit Price</th>
+            <th style="width: 15%" class="right">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %} {% set unit = item.unit_price %} {% set qty =
+          item.quantity %}
+          <tr>
+            <td>{{ item.name }}</td>
+            <td class="right">{{ qty }}</td>
+            <td class="right">{{ '%.2f' % unit }}</td>
+            <td class="right">{{ '%.2f' % (unit * qty) }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="4">No items</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <div class="total">Total: {{ '%.2f' % total_cost }}</div>
+
+      <div class="footer">Thank you for your business.</div>
+    </div>
+  </body>
+</html>

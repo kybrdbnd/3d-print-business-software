@@ -28,6 +28,11 @@ from PySide6.QtWidgets import (
 from weasyprint import HTML
 
 # First Party
+from utils.logger import get_logger
+
+logger = get_logger("widgets.orders")
+
+# First Party
 from constants import DEFAULT_ORDER_STATUS, ORDER_STATUSES
 from db.inventory import get_all_items
 from db.orders import (
@@ -311,6 +316,10 @@ class OrdersWidget(QWidget):
                         "mime_type": "application/pdf",
                     }
                 ],
+            )
+            logger.info(
+                "Order email sent",
+                extra={"invoice": invoice_number, "to": selected_order["email_id"]},
             )
             QMessageBox.information(
                 self,
@@ -653,7 +662,15 @@ class OrdersWidget(QWidget):
             items=items,
         )
 
+        logger.info(
+            "Generating invoice PDF",
+            extra={"invoice": invoice_number, "output": str(output_path)},
+        )
         HTML(string=html).write_pdf(file_name)
+        logger.info(
+            "Invoice PDF written",
+            extra={"invoice": invoice_number, "path": str(output_path)},
+        )
         return str(output_path)
 
     def on_edit_order_clicked(self):

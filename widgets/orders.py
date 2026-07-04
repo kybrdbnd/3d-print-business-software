@@ -1,39 +1,41 @@
+# Standard Library
 import csv
 from datetime import datetime
 from pathlib import Path
 
+# Third Party
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont, QPainter, QPageSize, QPdfWriter
+from PySide6.QtGui import QFont, QPageSize, QPainter, QPdfWriter
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QFileDialog,
     QFormLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QFileDialog,
     QMessageBox,
     QPushButton,
     QSpinBox,
+    QStyle,
     QTableWidget,
     QTableWidgetItem,
     QToolButton,
     QVBoxLayout,
     QWidget,
-    QStyle,
 )
 
-from inventory_db import get_all_items
-from orders_db import (
+# First Party
+from constants import DEFAULT_ORDER_STATUS, ORDER_STATUSES
+from db.inventory import get_all_items
+from db.orders import (
     add_order,
     get_all_orders,
     get_order_invoice_number,
     get_order_items,
     update_order,
 )
-from constants import ORDER_STATUSES, DEFAULT_ORDER_STATUS
-
 
 
 class OrdersWidget(QWidget):
@@ -290,7 +292,9 @@ class OrdersWidget(QWidget):
             "total_cost": f"{selected_order['total_cost']:.2f}",
             "email_id": selected_order["email_id"],
             "phone_number": selected_order["phone_number"],
-            "status": selected_order["status"] if "status" in selected_order.keys() else "New",
+            "status": (
+                selected_order["status"] if "status" in selected_order.keys() else "New"
+            ),
             "items": items,
         }
         try:

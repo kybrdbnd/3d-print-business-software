@@ -1,8 +1,10 @@
+# Standard Library
+import mimetypes
 from base64 import b64encode
 from pathlib import Path
 from typing import Optional
-import mimetypes
 
+# Third Party
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from sendgrid import SendGridAPIClient
 from sendgrid.helpers.mail import (

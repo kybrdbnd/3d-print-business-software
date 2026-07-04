@@ -1,15 +1,17 @@
-import sys
+# Standard Library
 import os
+import sys
+
+# Third Party
 from dotenv import load_dotenv
-
-
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QPushButton, QWidget
 
+# First Party
 from clients.send_grid import SendGridEmail
-from inventory_db import initialize_db
-from inventory_widget import InventoryWidget
-from orders_db import initialize_orders_db
-from orders_widget import OrdersWidget
+from db.inventory import initialize_db
+from db.orders import initialize_orders_db
+from widgets.inventory import InventoryWidget
+from widgets.orders import OrdersWidget
 
 load_dotenv()
 

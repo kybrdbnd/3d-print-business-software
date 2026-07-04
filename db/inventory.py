@@ -1,6 +1,8 @@
+# Standard Library
 import sqlite3
 from pathlib import Path
 
+# First Party
 from constants import FILAMENTS
 
 DB_PATH = Path(__file__).resolve().parent / "inventory.db"
@@ -83,7 +85,14 @@ def add_item(item_name: str, quantity: int, price: float, status: str, material:
         conn.commit()
 
 
-def update_item(item_id: int, item_name: str, quantity: int, price: float, status: str, material: str):
+def update_item(
+    item_id: int,
+    item_name: str,
+    quantity: int,
+    price: float,
+    status: str,
+    material: str,
+):
     with get_connection() as conn:
         conn.execute(
             "UPDATE inventory_items SET item_name = ?, quantity = ?, price = ?, status = ?, material = ? WHERE id = ?",
